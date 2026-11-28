@@ -1,0 +1,3 @@
+# Le schema interactif et la cartographie sont de la documentation, pas du code
+*.html linguist-documentation
+
