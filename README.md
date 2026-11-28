@@ -5,7 +5,7 @@ administré et durci, des postes qui remontent leurs journaux Windows et **Sysmo
 **SIEM Elastic** via **Fleet**, des **règles de détection** testées en conditions réelles, et
 l'analyse de conformité du tout contre **ISO 27001** et le **NIST CSF**.
 
-*Laboratoire personnel, développé en juillet–août 2026. Domaine, entreprise (« GTRtech ») et comptes fictifs.*
+*Laboratoire personnel, développé en juillet–août 2026 et publié en novembre 2026 (d'où un historique git court ; les captures sont datées). Domaine, entreprise (« GTRtech ») et comptes fictifs.*
 
 ![Architecture](architecture/architecture-ad-siem.png)
 
