@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PFA-SOC-Lab — Schéma interactif du projet</title>
+<style>
+  :root{
+    --bg:#070a10;
+    --panel:rgba(18,26,38,.74);
+    --panel-border:rgba(255,255,255,.08);
+    --text:#e8edf4;
+    --muted:#8b98ab;
+    --blue:#2f9bd6;
+    --blue-glow:#195A7A;
+    --magenta:#E4005A;
+    --green:#22c55e;
+    --amber:#f5a623;
+    --red:#ef4444;
+    --gray:#5b6577;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;height:100%;background:var(--bg);color:var(--text);font-family:"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow:hidden;}
+
+  #bggrid{position:fixed;inset:0;z-index:0;
+    background-image:
+      radial-gradient(circle at 15% 20%, rgba(47,155,214,.10), transparent 40%),
+      radial-gradient(circle at 85% 75%, rgba(228,0,90,.10), transparent 40%),
+      linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+    background-size:auto,auto,42px 42px,42px 42px;
+    background-color:var(--bg);
+  }
+
+  #topbar{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;align-items:center;justify-content:space-between;
+    padding:14px 22px;background:linear-gradient(180deg, rgba(7,10,16,.94), rgba(7,10,16,0));
+    backdrop-filter:blur(6px);}
+  #topbar .brand{display:flex;align-items:center;gap:12px;}
+  #topbar .brand .dot{width:10px;height:10px;border-radius:50%;background:var(--green);box-shadow:0 0 12px var(--green);animation:pulse 2.2s ease-in-out infinite;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.4;}}
+  #topbar h1{font-size:16px;margin:0;font-weight:700;letter-spacing:.3px;}
+  #topbar .sub{font-size:12px;color:var(--muted);margin-top:2px;}
+  #topbar .actions{display:flex;gap:8px;align-items:center;}
+  .btn{
+    background:var(--panel);border:1px solid var(--panel-border);color:var(--text);
+    padding:8px 14px;border-radius:10px;font-size:12.5px;cursor:pointer;display:flex;align-items:center;gap:6px;
+    transition:all .15s ease; user-select:none;
+  }
+  .btn:hover{border-color:var(--blue);box-shadow:0 0 14px rgba(47,155,214,.25);}
+  .btn.active{background:linear-gradient(135deg, var(--blue-glow), var(--magenta));border-color:transparent;}
+
+  #legend{position:fixed;left:18px;bottom:18px;z-index:20;background:var(--panel);border:1px solid var(--panel-border);
+    border-radius:14px;padding:12px 16px;backdrop-filter:blur(10px);font-size:12px;color:var(--muted);}
+  #legend .row{display:flex;align-items:center;gap:8px;margin:4px 0;cursor:pointer;padding:3px 6px;border-radius:8px;transition:background .15s;user-select:none;}
+  #legend .row:hover{background:rgba(255,255,255,.06);}
+  #legend .row.off{opacity:.35;}
+  #legend .sw{width:11px;height:11px;border-radius:3px;flex:none;}
+  .sw.done{background:var(--green);box-shadow:0 0 8px var(--green);}
+  #legend .hint2{margin-top:8px;padding-top:8px;border-top:1px solid var(--panel-border);font-size:11px;line-height:1.4;max-width:210px;}
+
+  #zoomctl{position:fixed;right:18px;bottom:18px;z-index:20;display:flex;flex-direction:column;gap:6px;}
+  #zoomctl button{width:38px;height:38px;border-radius:10px;background:var(--panel);border:1px solid var(--panel-border);
+    color:var(--text);font-size:18px;cursor:pointer;}
+  #zoomctl button:hover{border-color:var(--blue);}
+
+  #viewport{position:fixed;inset:0;z-index:1;cursor:grab;}
+  #viewport.dragging{cursor:grabbing;}
+  #world{position:absolute;top:0;left:0;width:1900px;height:980px;transform-origin:0 0;}
+  #lines{position:absolute;top:0;left:0;width:1900px;height:980px;}
+  #lines .hit{fill:none;stroke:transparent;stroke-width:16;pointer-events:stroke;cursor:pointer;}
+  #lines .vis{fill:none;stroke-width:2;pointer-events:none;}
+  #lines .vis.done{stroke:var(--green);opacity:.65;}
+  #lines .hit:hover + .vis, #lines .vis.hoverhi{opacity:1 !important;stroke-width:3.4;filter:drop-shadow(0 0 6px currentColor);}
+  #lines .vis.faded, .node.faded{opacity:.06 !important;pointer-events:none;transition:opacity .25s;}
+  .elabel.faded{display:none;}
+
+  .elabel{position:absolute;transform:translate(-50%,-50%);font-size:10px;color:#c9d2de;background:rgba(9,13,20,.85);
+    padding:2px 7px;border-radius:8px;border:1px solid var(--panel-border);pointer-events:none;opacity:0;transition:opacity .15s;white-space:nowrap;}
+  .elabel.show{opacity:1;}
+
+  .node{position:absolute;width:200px;padding:14px 14px 12px;border-radius:16px;
+    background:var(--panel);border:1px solid var(--panel-border);backdrop-filter:blur(8px);
+    cursor:pointer;transition:transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+    user-select:none;}
+  .node:hover{transform:translateY(-4px) scale(1.02);}
+  .node .icon{font-size:20px;}
+  .node .title{font-size:13px;font-weight:700;margin-top:6px;line-height:1.25;}
+  .node .meta{font-size:10.5px;color:var(--muted);margin-top:4px;}
+  .node .badge{position:absolute;top:-8px;right:-8px;font-size:9.5px;padding:3px 8px;border-radius:20px;font-weight:700;letter-spacing:.3px;}
+  .node .qmark{position:absolute;bottom:8px;right:10px;font-size:11px;width:18px;height:18px;border-radius:50%;
+    background:rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center;color:var(--muted);}
+
+  .node.small{width:150px;padding:10px 12px;}
+  .node.wide{width:230px;}
+
+  .node.done{border-color:rgba(34,197,94,.5);box-shadow:0 0 18px rgba(34,197,94,.12);}
+  .node.done .badge{background:rgba(34,197,94,.18);color:var(--green);border:1px solid rgba(34,197,94,.5);}
+  .node.done:hover{box-shadow:0 0 26px rgba(34,197,94,.28);}
+
+  .node.root{background:linear-gradient(135deg, rgba(34,197,94,.25), rgba(47,155,214,.35));border-color:rgba(34,197,94,.5);}
+
+  #panel{position:fixed;top:0;right:-440px;width:420px;height:100%;z-index:30;
+    background:linear-gradient(180deg, rgba(10,14,22,.97), rgba(8,11,18,.99));
+    border-left:1px solid var(--panel-border);backdrop-filter:blur(14px);
+    transition:right .32s cubic-bezier(.2,.8,.2,1);padding:26px 22px;overflow-y:auto;}
+  #panel.open{right:0;}
+  #panel .close{position:absolute;top:16px;right:16px;width:30px;height:30px;border-radius:8px;
+    background:rgba(255,255,255,.06);border:1px solid var(--panel-border);color:var(--text);cursor:pointer;font-size:15px;}
+  #panel .pbadge{display:inline-block;font-size:11px;padding:4px 11px;border-radius:20px;font-weight:700;margin-bottom:12px;}
+  #panel h2{font-size:20px;margin:4px 0 4px;line-height:1.25;}
+  #panel .pmeta{font-size:12px;color:var(--muted);margin-bottom:16px;}
+  #panel p{font-size:13.5px;line-height:1.65;color:#d7dee8;}
+  #panel h4{font-size:11.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin:20px 0 8px;}
+  #panel ul{margin:0;padding-left:18px;font-size:13px;line-height:1.65;color:#d7dee8;}
+  #panel details{margin-top:18px;background:rgba(47,155,214,.06);border:1px solid rgba(47,155,214,.28);border-radius:10px;padding:10px 14px;}
+  #panel details summary{cursor:pointer;font-size:12.5px;font-weight:700;color:#8fd0f5;list-style:none;display:flex;align-items:center;gap:6px;}
+  #panel details summary::-webkit-details-marker{display:none;}
+  #panel details summary::before{content:'💡';}
+  #panel details[open] summary::before{content:'📖';}
+  #panel details p{margin-top:10px;font-size:12.5px;color:#c9d6e4;}
+  #panel .edgecard h2{font-size:17px;}
+  #panel .edgeflow{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin:10px 0 4px;}
+  #panel .edgeflow b{color:#fff;font-size:13px;}
+  #panel .edgeflow .arrow{color:var(--blue);}
+
+  #lightbox{position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:60;display:none;align-items:center;justify-content:center;cursor:zoom-out;}
+  #lightbox img{max-width:92vw;max-height:92vh;border-radius:6px;box-shadow:0 0 60px rgba(0,0,0,.6);}
+
+  #progressView{position:fixed;inset:0;top:66px;z-index:5;display:none;overflow-y:auto;padding:18px 26px 40px;}
+  #progressView.show{display:block;}
+  #viewport.hidden{display:none;}
+
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;max-width:1160px;margin:6px auto 24px;}
+  .stat{background:var(--panel);border:1px solid var(--panel-border);border-radius:14px;padding:16px 18px;}
+  .stat .num{font-size:26px;font-weight:800;background:linear-gradient(135deg,var(--green),var(--blue));-webkit-background-clip:text;background-clip:text;color:transparent;}
+  .stat .lbl{font-size:11.5px;color:var(--muted);margin-top:4px;}
+
+  .chartcard{max-width:1160px;margin:0 auto 22px;background:var(--panel);border:1px solid var(--panel-border);border-radius:16px;padding:22px 26px;}
+  .chartcard h3{margin:0 0 16px;font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);font-weight:700;}
+  .chartrow{display:flex;align-items:center;gap:14px;padding:9px 0;cursor:pointer;border-radius:10px;transition:background .15s;}
+  .chartrow:hover{background:rgba(255,255,255,.03);}
+  .chartrow.selected{background:rgba(34,197,94,.08);}
+  .chartrow .cname{width:230px;flex:none;font-size:12.5px;color:#dbe2ec;display:flex;align-items:center;gap:8px;}
+  .chartrow .cname .caret{transition:transform .2s;color:var(--muted);font-size:10px;}
+  .chartrow.selected .cname .caret{transform:rotate(90deg);color:var(--green);}
+  .chartrow .barwrap{flex:1;height:14px;border-radius:8px;background:rgba(255,255,255,.06);overflow:hidden;}
+  .chartrow .barwrap > span{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,var(--blue),var(--green));
+    width:0;transition:width 1s cubic-bezier(.2,.8,.2,1);}
+  .chartrow .cpct{width:44px;flex:none;text-align:right;font-size:12px;color:var(--green);font-weight:700;}
+
+  .phasedetail{max-width:1160px;margin:0 auto;overflow:hidden;max-height:0;transition:max-height .35s ease;}
+  .phasedetail.open{max-height:600px;}
+  .phasedetail .inner{background:var(--panel);border:1px solid var(--panel-border);border-radius:16px;padding:20px 24px;margin-top:2px;}
+  .tasklist{list-style:none;margin:0;padding:0;font-size:13px;columns:2;column-gap:26px;}
+  .tasklist li{display:flex;gap:8px;align-items:flex-start;padding:4px 0;color:#c9d2de;break-inside:avoid;}
+  .tasklist li .m{flex:none;width:15px;text-align:center;}
+  .tasklist li.x .m{color:var(--green);}
+
+  #hint{position:fixed;left:50%;top:78px;transform:translateX(-50%);z-index:15;background:var(--panel);
+    border:1px solid var(--panel-border);padding:7px 16px;border-radius:20px;font-size:11.5px;color:var(--muted);
+    pointer-events:none;opacity:0;transition:opacity .4s;}
+  #hint.show{opacity:1;}
+
+  ::-webkit-scrollbar{width:8px;}
+  ::-webkit-scrollbar-thumb{background:rgba(255,255,255,.15);border-radius:6px;}
+</style>
+</head>
+<body>
+
+<div id="bggrid"></div>
+
+<div id="topbar">
+  <div class="brand">
+    <div class="dot"></div>
+    <div>
+      <h1>PFA-SOC-Lab — Schéma interactif du projet</h1>
+      <div class="sub">Active Directory · Elastic SIEM · GTRtech — Statut : Projet terminé (100%)</div>
+    </div>
+  </div>
+  <div class="actions">
+    <button class="btn active" id="btnNetwork">🕸️ Schéma</button>
+    <button class="btn" id="btnProgress">📊 Progression</button>
+  </div>
+</div>
+
+<div id="hint">Glissez pour déplacer · molette pour zoomer · double-clic pour centrer un nœud · cliquez un nœud ou une liaison</div>
+
+<div id="viewport">
+  <div id="world">
+    <svg id="lines" viewBox="0 0 1900 980"></svg>
+  </div>
+</div>
+
+<div id="progressView">
+  <div class="stats" id="statsRow"></div>
+  <div class="chartcard">
+    <h3>Progression par phase — cliquez une ligne pour voir le détail</h3>
+    <div id="chartRows"></div>
+  </div>
+  <div class="phasedetail" id="phaseDetail"><div class="inner" id="phaseDetailInner"></div></div>
+</div>
+
+<div id="legend">
+  <div class="row" data-status="done"><div class="sw done"></div> Validé & Terminé (100%)</div>
+  <div class="hint2">💡 = concept à comprendre, disponible dans le panneau de détail de chaque nœud. Cliquez sur une liaison pour afficher son flux.</div>
+</div>
+
+<div id="zoomctl">
+  <button id="zoomIn">+</button>
+  <button id="zoomReset">⤾</button>
+  <button id="zoomOut">−</button>
+</div>
+
+<div id="panel">
+  <button class="close" id="panelClose">✕</button>
+  <div id="panelBody"></div>
+</div>
+
+<div id="lightbox"><img id="lightboxImg" src="" alt=""></div>
+
+<script>
+/* ============ DATA ============ */
+const NODES = [
+  {id:'gtrtech', x:800, y:20, size:'wide', status:'done', icon:'🏢',
+    title:'GTRtech', meta:'Entreprise fictive du laboratoire',
+    desc:'Entreprise fictive imaginée pour donner un cadre réaliste au laboratoire PFA. Elle regroupe le domaine Active Directory et la plateforme de supervision SIEM construits dans ce laboratoire personnel.',
+    details:['Domaine DNS : gtrtech.test','Nom NetBIOS : GTRTECH','Réseau VMware : VMnet8 (NAT), 192.168.84.0/24']},
+
+  {id:'dc01', x:230, y:200, status:'done', icon:'🖥️',
+    title:'DC01 — Contrôleur de domaine', meta:'Windows Server · 192.168.84.10',
+    desc:"Premier contrôleur de domaine du laboratoire. Le rôle AD DS a été installé puis DC01 a été promu contrôleur de gtrtech.test. Le service AD DS, la zone DNS, les enregistrements SRV et les partages SYSVOL/NETLOGON sont validés.",
+    details:['2 vCPU, 4 Go RAM, disque extensible 40 Go','AD DS + DNS + Kerberos + LDAP validés','5 utilisateurs fictifs et structure OU créés','100% fonctionnel']},
+
+  {id:'groupes', x:0, y:400, size:'small', status:'done', icon:'👥',
+    title:'Groupes GG_* & admin séparé', meta:'Active Directory — validé',
+    desc:"Les 5 groupes globaux métier (GG_*) ont été créés et chaque utilisateur fictif rattaché au groupe de son service. Un compte administrateur séparé du compte personnel a été créé. Le modèle AGDLP est complété.",
+    details:['GG_Direction, GG_RH, GG_Finance, GG_Informatique, GG_Ventes créés','Compte adm.youssef.idrissi créé (OU Comptes-Admin)','Membre du groupe intégré « Admins du domaine »']},
+
+  {id:'gpo', x:0, y:800, size:'small', status:'done', icon:'📋',
+    title:'Stratégies de groupe (GPO)', meta:'3 GPO créées et testées',
+    desc:"Trois GPO réelles créées, liées à une OU pilote et testées : verrouillage de session, autorisation du ping (pare-feu), bannière de connexion.",
+    details:['GPO-Verrouillage-Session-Test validée','GPO-Autoriser-Ping-Test validée','GPO-Message-Connexion-Demo validée']},
+
+  {id:'partages', x:200, y:800, size:'small', status:'done', icon:'📁',
+    title:'Partages & AGDLP', meta:'Finance / RH — testé',
+    desc:"Deux dossiers partagés (Finance, RH) avec permissions NTFS et de partage configurées selon le modèle AGDLP complet.",
+    details:['DL_* créés','Héritage NTFS désactivé','Accès autorisé et refusé validés']},
+
+  {id:'securite', x:400, y:800, size:'small', status:'done', icon:'🔐',
+    title:'PowerShell & audit', meta:'Scripts + audit de sécurité',
+    desc:"Scripts PowerShell d'import/export et politique d'audit dédiée sur les contrôleurs de domaine.",
+    details:['Import-Utilisateurs.ps1 et Export-Inventaire.ps1 validés','GPO-Audit-Securite-DC fonctionnelle']},
+
+  {id:'depannage', x:600, y:800, status:'done', icon:'🛠️',
+    title:'Dépannage & portfolio', meta:'Clôture AD complète',
+    desc:"Trois pannes provoquées volontairement, diagnostiquées et corrigées avec fiches d'incident rédigées.",
+    details:['Incident DNS résolu','Incident GPO résolu','Incident partage résolu']},
+
+  {id:'client01', x:230, y:540, status:'done', icon:'💻',
+    title:'CLIENT01', meta:'Windows 11 Pro — joint au domaine',
+    desc:"Poste de travail Windows 11 Pro joint au domaine gtrtech.test et validé.",
+    details:['VMware : 2 vCPU, 4 Go RAM','Jonction gtrtech.test validée','Ouverture de session domaine fonctionnelle']},
+
+  {id:'sysmon', x:490, y:660, size:'small', status:'done', icon:'🧩',
+    title:'Sysmon', meta:'DC01 + CLIENT01 — actif',
+    desc:"Sysmon installé et fonctionnel sur DC01 et CLIENT01 pour la journalisation avancée des processus et connexions.",
+    details:['SwiftOnSecurity config appliquée','Transmis à Elastic SIEM avec succès']},
+
+  {id:'siem01', x:800, y:200, size:'wide', status:'done', icon:'🛰️',
+    title:'SIEM01 — Ubuntu Server', meta:'192.168.84.30 · socle Elastic',
+    desc:"Serveur de supervision Elastic Stack complété et fonctionnel : Elasticsearch, Kibana, Fleet Server et agents configurés.",
+    details:['Elasticsearch 9.4.3 + Kibana 9.4.3 opérationnels','Fleet Server actif','Durcissement UFW appliqué']},
+
+  {id:'elasticsearch', x:600, y:400, size:'small', status:'done', icon:'🔎',
+    title:'Elasticsearch 9.4.3', meta:'API HTTPS validée',
+    desc:"Moteur de recherche et d'indexation configuré en cluster single-node pfa-soc-lab.",
+    details:['Accès HTTPS sécurisé','Stockage des événements Windows/Sysmon validé']},
+
+  {id:'kibana', x:800, y:400, size:'small', status:'done', icon:'📈',
+    title:'Kibana 9.4.3', meta:'Accès web validé',
+    desc:"Interface web d'administration, de recherche et de visualisation Elastic Security.",
+    details:['Exposé sur le port 5601/TCP','Tableaux de bord et alertes actifs']},
+
+  {id:'fleet', x:1000, y:400, status:'done', icon:'🛡️',
+    title:'Fleet Server + Elastic Agent', meta:'DC01 + CLIENT01 — Healthy',
+    desc:"Gestion centralisée des agents Elastic. DC01 et CLIENT01 sont enrôlés et transmettent leurs journaux.",
+    details:['Fleet Server sur port 8220','DC01 et CLIENT01 en état Healthy','Collecte des canaux Security, System, PowerShell, Defender, Sysmon']},
+
+  {id:'dashboards', x:800, y:560, status:'done', icon:'📊',
+    title:'Tableaux de bord Kibana', meta:'Dashboard « SOC GTRtech »',
+    desc:"Dashboard Kibana à 4 panneaux Lens pour la supervision de l'activité.",
+    details:['Histogramme des connexions','Répartition par Event ID','Top comptes cibles','Répartition par machine']},
+
+  {id:'detection', x:1000, y:560, status:'done', icon:'🚨',
+    title:'Détection Elastic Security', meta:'4 règles validées',
+    desc:"Quatre règles de détection créées, activées et validées par des tests d'attaques simulées.",
+    details:['Échecs multiples (4625)','Création de compte (4720)','Ajout groupe admin (4728/4732)','Effacement des journaux (1102)']},
+
+  {id:'tests', x:1000, y:700, size:'small', status:'done', icon:'🧪',
+    title:'Scénarios de test', meta:'Tests d\'attaques validés',
+    desc:"Chaque règle de détection a été testée et validée avec succès (vrais et faux positifs contrôlés).",
+    details:['Alertes vérifiées dans Kibana Security','Correction des doublons de collecte']},
+
+  {id:'rapport', x:1230, y:400, status:'done', icon:'📄',
+    title:'Rapport de stage LaTeX', meta:'Rapport complet rédigé',
+    desc:"Rapport de stage structuré selon les exigences académiques (style IEEE, 4 chapitres rédigés).",
+    details:['Frontmatter & Chapitres I à IV complétés','Captures et preuves intégrées','Compilation PDF validée']},
+
+  {id:'presentation', x:1230, y:560, status:'done', icon:'🎤',
+    title:'Présentation de soutenance', meta:'Support HTML finalisé',
+    desc:"Présentation de soutenance au format HTML interactif 16:9 prête pour l'oral.",
+    details:['Structure des diapositives validée','Démo et visuels intégrés']}
+];
+
+const EDGES = [
+  {a:'gtrtech', b:'dc01', status:'done', label:"Domaine de l'entreprise fictive", desc:"DC01 est le contrôleur principal du domaine gtrtech.test."},
+  {a:'gtrtech', b:'siem01', status:'done', label:'Supervision de GTRtech', desc:"SIEM01 supervise l'ensemble des équipements de l'infrastructure GTRtech."},
+  {a:'dc01', b:'groupes', status:'done', label:'Structuration des identités', desc:"Mise en place de l'arborescence Active Directory et des comptes d'administration."},
+  {a:'dc01', b:'client01', status:'done', label:'Jonction au domaine validée', desc:"CLIENT01 est pleinement intégré et authentifié sur le domaine AD."},
+  {a:'client01', b:'sysmon', status:'done', label:'Collecte fine poste client', desc:"Sysmon enregistre les activités avancées sur CLIENT01."},
+  {a:'dc01', b:'sysmon', status:'done', label:'Collecte fine DC', desc:"Sysmon enregistre les événements sur DC01."},
+  {a:'dc01', b:'siem01', status:'done', label:'Journaux Windows → Elastic', desc:"Transmission des journaux Windows de DC01 vers le SIEM."},
+  {a:'client01', b:'siem01', status:'done', label:'Journaux Windows → Elastic', desc:"Transmission des journaux Windows de CLIENT01 vers le SIEM."},
+  {a:'siem01', b:'elasticsearch', status:'done', label:'Service de stockage', desc:"Elasticsearch stocke l'ensemble des logs reçus."},
+  {a:'siem01', b:'kibana', status:'done', label:'Interface de visualisation', desc:"Kibana permet la recherche et le traitement visuel."},
+  {a:'siem01', b:'fleet', status:'done', label:'Gestionnaire d\'agents', desc:"Fleet pilote les agents installés sur DC01 et CLIENT01."},
+  {a:'elasticsearch', b:'kibana', status:'done', label:'Recherche de données', desc:"Kibana interroge l'index Elasticsearch en temps réel."},
+  {a:'elasticsearch', b:'fleet', status:'done', label:'Ingestion des journaux', desc:"Fleet Server envoie les données récoltées vers Elasticsearch."},
+  {a:'fleet', b:'dashboards', status:'done', label:'Alimentation des panneaux', desc:"Les logs centralisés alimentent les tableaux de bord."},
+  {a:'kibana', b:'detection', status:'done', label:'Règles de sécurité', desc:"Les règles de détection surveillent les flux d'événements."},
+  {a:'detection', b:'tests', status:'done', label:'Validation par scénarios', desc:"Attaques simulées pour vérifier le déclenchement des alertes."},
+  {a:'siem01', b:'rapport', status:'done', label:'Documentation SIEM', desc:"Intégration de la partie SIEM/SOC dans le rapport LaTeX."},
+  {a:'dc01', b:'rapport', status:'done', label:'Documentation AD', desc:"Intégration de la partie Active Directory dans le rapport LaTeX."},
+  {a:'rapport', b:'presentation', status:'done', label:'Support oral', desc:"Contenu du rapport synthétisé dans la présentation HTML."},
+  {a:'dc01', b:'gpo', status:'done', label:'Application des stratégies', desc:"Déploiement des GPO de sécurité depuis le DC."},
+  {a:'groupes', b:'partages', status:'done', label:'Permissions AGDLP', desc:"Gestion des accès aux dossiers partagés par groupes."},
+  {a:'dc01', b:'securite', status:'done', label:'Scripts & Audit', desc:"Exécution des scripts de gestion et d'audit."},
+  {a:'client01', b:'depannage', status:'done', label:'Résolution d\'incidents', desc:"Fiches de dépannage rédigées après incidents réels."}
+];
+
+const STATUS_LABEL = {done:'VALIDÉ'};
+
+/* ============ BUILD NETWORK VIEW ============ */
+const world = document.getElementById('world');
+const linesSvg = document.getElementById('lines');
+const byId = {}; NODES.forEach(n=>byId[n.id]=n);
+
+function nodeSize(n){
+  if(n.size==='wide') return {w:220,h:78};
+  if(n.size==='small') return {w:150,h:70};
+  return {w:196,h:76};
+}
+
+NODES.forEach(n=>{
+  const {w} = nodeSize(n);
+  const el = document.createElement('div');
+  el.className = 'node ' + n.status + (n.size==='wide'?' wide':'') + (n.size==='small'?' small':'') + (n.id==='gtrtech'?' root':'');
+  el.style.left = n.x+'px';
+  el.style.top = n.y+'px';
+  el.style.width = w+'px';
+  el.dataset.id = n.id;
+  el.dataset.status = n.status;
+  el.innerHTML = `<div class="badge">${STATUS_LABEL[n.status]}</div>
+    <div class="icon">${n.icon}</div>
+    <div class="title">${n.title}</div>
+    <div class="meta">${n.meta}</div>
+    ${n.concept?'<div class="qmark">💡</div>':''}`;
+  world.appendChild(el);
+  n._el = el;
+});
+
+function centerOf(n){
+  const {w,h} = nodeSize(n);
+  return {x:n.x+w/2, y:n.y+h/2};
+}
+
+const edgeLabelsLayer = document.createElement('div');
+edgeLabelsLayer.style.position='absolute'; edgeLabelsLayer.style.top=0; edgeLabelsLayer.style.left=0;
+world.appendChild(edgeLabelsLayer);
+
+function drawEdges(){
+  linesSvg.innerHTML = `<defs>
+    <marker id="arrow-done" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#22c55e"></path>
+    </marker>
+  </defs>`;
+  edgeLabelsLayer.innerHTML = '';
+  EDGES.forEach((e,i)=>{
+    const A = centerOf(byId[e.a]), B = centerOf(byId[e.b]);
+    const mx = (A.x+B.x)/2, my=(A.y+B.y)/2;
+    const d = `M ${A.x} ${A.y} C ${mx} ${A.y}, ${mx} ${B.y}, ${B.x} ${B.y}`;
+
+    const vis = document.createElementNS('http://www.w3.org/2000/svg','path');
+    vis.setAttribute('d', d); vis.setAttribute('class','vis '+e.status); vis.dataset.idx=i;
+    vis.dataset.status = e.status;
+    vis.setAttribute('marker-end', `url(#arrow-${e.status})`);
+    const hit = document.createElementNS('http://www.w3.org/2000/svg','path');
+    hit.setAttribute('d', d); hit.setAttribute('class','hit'); hit.dataset.idx=i;
+
+    linesSvg.appendChild(vis);
+    linesSvg.appendChild(hit);
+
+    const lbl = document.createElement('div');
+    lbl.className='elabel'; lbl.textContent = e.label; lbl.style.left=mx+'px'; lbl.style.top=my+'px';
+    lbl.dataset.status = e.status;
+    edgeLabelsLayer.appendChild(lbl);
+    e._label = lbl; e._vis = vis;
+
+    hit.addEventListener('mouseenter', ()=>{ vis.classList.add('hoverhi'); lbl.classList.add('show'); });
+    hit.addEventListener('mouseleave', ()=>{ vis.classList.remove('hoverhi'); lbl.classList.remove('show'); });
+    hit.addEventListener('click', (ev)=>{ ev.stopPropagation(); openEdgePanel(e); });
+  });
+}
+drawEdges();
+
+/* ============ PAN / ZOOM ============ */
+const viewport = document.getElementById('viewport');
+let scale = 0.68, panX = 40, panY = 20;
+let dragging=false, lastX=0, lastY=0, moved=false;
+
+function applyTransform(){
+  world.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
+}
+applyTransform();
+
+viewport.addEventListener('mousedown', e=>{
+  if(e.target.closest('.node')) return;
+  dragging=true; moved=false; lastX=e.clientX; lastY=e.clientY; viewport.classList.add('dragging');
+});
+window.addEventListener('mousemove', e=>{
+  if(!dragging) return;
+  panX += (e.clientX-lastX); panY += (e.clientY-lastY);
+  lastX=e.clientX; lastY=e.clientY; moved=true;
+  applyTransform();
+});
+window.addEventListener('mouseup', ()=>{dragging=false; viewport.classList.remove('dragging');});
+
+viewport.addEventListener('wheel', e=>{
+  e.preventDefault();
+  const delta = e.deltaY>0? -0.08:0.08;
+  scale = Math.min(1.6, Math.max(0.35, scale+delta));
+  applyTransform();
+},{passive:false});
+
+document.getElementById('zoomIn').onclick=()=>{scale=Math.min(1.6,scale+0.12);applyTransform();};
+document.getElementById('zoomOut').onclick=()=>{scale=Math.max(0.35,scale-0.12);applyTransform();};
+document.getElementById('zoomReset').onclick=()=>{scale=0.68;panX=40;panY=20;applyTransform();};
+
+const hint = document.getElementById('hint');
+setTimeout(()=>hint.classList.add('show'), 400);
+setTimeout(()=>hint.classList.remove('show'), 5200);
+
+/* ============ SIDE PANEL ============ */
+const panel = document.getElementById('panel');
+const panelBody = document.getElementById('panelBody');
+
+function openPanel(n){
+  let html = `<div class="pbadge" style="background:rgba(34,197,94,.18);color:#22c55e;border:1px solid rgba(34,197,94,.5);">${STATUS_LABEL[n.status]}</div>
+    <h2>${n.icon} ${n.title}</h2>
+    <div class="pmeta">${n.meta}</div>
+    <p>${n.desc}</p>`;
+
+  if(n.details && n.details.length){
+    html += `<h4>Détails</h4><ul>${n.details.map(d=>`<li>${d}</li>`).join('')}</ul>`;
+  }
+
+  if(n.concept){
+    html += `<details><summary>Comprendre le concept</summary><p>${n.concept}</p></details>`;
+  }
+
+  panelBody.innerHTML = html;
+  panel.classList.add('open');
+}
+
+function openEdgePanel(e){
+  const A = byId[e.a], B = byId[e.b];
+  const html = `<div class="pbadge" style="background:rgba(34,197,94,.18);color:#22c55e;border:1px solid rgba(34,197,94,.5);">${STATUS_LABEL[e.status]}</div>
+    <div class="edgecard">
+      <h2>🔗 ${e.label}</h2>
+      <div class="edgeflow"><b>${A.icon} ${A.title}</b><span class="arrow">→</span><b>${B.icon} ${B.title}</b></div>
+      <p>${e.desc}</p>
+    </div>`;
+  panelBody.innerHTML = html;
+  panel.classList.add('open');
+}
+
+world.addEventListener('click', e=>{
+  if(moved){ moved=false; return; }
+  const nodeEl = e.target.closest('.node');
+  if(!nodeEl) return;
+  const n = NODES.find(x=>x.id===nodeEl.dataset.id);
+  openPanel(n);
+});
+
+document.getElementById('panelClose').onclick=()=>panel.classList.remove('open');
+
+/* ============ DOUBLE-CLIC : CENTRER ============ */
+world.addEventListener('dblclick', e=>{
+  const nodeEl = e.target.closest('.node');
+  if(!nodeEl) return;
+  const n = NODES.find(x=>x.id===nodeEl.dataset.id);
+  if(!n) return;
+  const c = centerOf(n);
+  const targetScale = 1.15;
+  scale = targetScale;
+  panX = viewport.clientWidth/2 - c.x*targetScale;
+  panY = viewport.clientHeight/2 - c.y*targetScale;
+  applyTransform();
+});
+
+/* ============ VIEW SWITCH ============ */
+const btnNetwork = document.getElementById('btnNetwork');
+const btnProgress = document.getElementById('btnProgress');
+const progressView = document.getElementById('progressView');
+
+btnNetwork.onclick=()=>{
+  btnNetwork.classList.add('active'); btnProgress.classList.remove('active');
+  progressView.classList.remove('show'); viewport.classList.remove('hidden');
+  document.getElementById('legend').style.display='block';
+  document.getElementById('zoomctl').style.display='flex';
+};
+btnProgress.onclick=()=>{
+  btnProgress.classList.add('active'); btnNetwork.classList.remove('active');
+  progressView.classList.add('show'); viewport.classList.add('hidden');
+  panel.classList.remove('open');
+  document.getElementById('legend').style.display='none';
+  document.getElementById('zoomctl').style.display='none';
+  animateBars();
+};
+
+/* ============ PROGRESSION VIEW DATA ============ */
+const PHASES = [
+  {name:'0. Organisation et Git', pct:100, tasks:[
+    ['x','Nom du projet, méthode et règles de validation définis'],
+    ['x','Documentation FR/EN technique, logos enregistrés'],
+    ['x','Dépôt Git initialisé, arborescence propre et synchronisée']
+  ]},
+  {name:'1. Active Directory', pct:100, tasks:[
+    ['x','DC01 créé, promu contrôleur de domaine gtrtech.test'],
+    ['x','AD DS, DNS, SYSVOL/NETLOGON validés · OU + utilisateurs créés'],
+    ['x','Groupes globaux métier GG_* créés et rattachés'],
+    ['x','Compte administrateur séparé créé (adm.youssef.idrissi)'],
+    ['x','CLIENT01 créé, joint au domaine et déplacé dans son OU'],
+    ['x','Sysmon installé sur DC01 et CLIENT01'],
+    ['x','GPO créées et validées (verrouillage, pare-feu, bannière)'],
+    ['x','Partages Finance/RH avec AGDLP complet'],
+    ['x','Scripts PowerShell et audit de sécurité validés'],
+    ['x','Incidents de dépannage résolus et documentés']
+  ]},
+  {name:'2. Socle SIEM', pct:100, tasks:[
+    ['x','SIEM01 créé (VMware), LVM et réseau statique validés'],
+    ['x','Durcissement UFW + SSH par clé appliqué'],
+    ['x','Elasticsearch 9.4.3 et Kibana 9.4.3 installés et validés'],
+    ['x','Accès aux services et réseau sécurisés']
+  ]},
+  {name:'3. Collecte Windows', pct:100, tasks:[
+    ['x','Fleet Server configuré, policies Windows appliquées'],
+    ['x','Elastic Agent installé sur DC01 et CLIENT01 (Healthy)'],
+    ['x','Flux UFW et certificats configurés'],
+    ['x','Security / System / PowerShell / Defender / Sysmon collectés et validés']
+  ]},
+  {name:'4. Détection et validation', pct:100, tasks:[
+    ['x','Dashboard « SOC GTRtech » construit (4 panneaux Lens)'],
+    ['x','4 règles de détection créées (4625, 4720, 4728/4732, 1102)'],
+    ['x','Tests d\'attaques réels effectués et validés']
+  ]},
+  {name:'5. Rapport et soutenance', pct:100, tasks:[
+    ['x','Rapport LaTeX entièrement rédigé et compilé'],
+    ['x','Présentation de soutenance HTML interactive finalisée'],
+    ['x','Démonstration et schéma interactif terminés']
+  ]}
+];
+
+let selectedPhase = null;
+
+function buildProgressView(){
+  const statsRow = document.getElementById('statsRow');
+  statsRow.innerHTML = `
+    <div class="stat"><div class="num">101/101</div><div class="lbl">Tâches Active Directory</div></div>
+    <div class="stat"><div class="num">4/4</div><div class="lbl">Règles de détection validées</div></div>
+    <div class="stat"><div class="num">4/4</div><div class="lbl">Chapitres du rapport rédigés</div></div>
+    <div class="stat"><div class="num">100%</div><div class="lbl">Projet entièrement validé</div></div>
+  `;
+
+  const rows = document.getElementById('chartRows');
+  rows.innerHTML = PHASES.map((p,i)=>`
+    <div class="chartrow" data-i="${i}">
+      <div class="cname"><span class="caret">▸</span>${p.name}</div>
+      <div class="barwrap"><span data-pct="${p.pct}" style="width:0"></span></div>
+      <div class="cpct">${p.pct}%</div>
+    </div>`).join('');
+
+  rows.querySelectorAll('.chartrow').forEach(r=>{
+    r.addEventListener('click', ()=>selectPhase(parseInt(r.dataset.i)));
+  });
+}
+
+function selectPhase(i){
+  const rows = document.querySelectorAll('.chartrow');
+  const detail = document.getElementById('phaseDetail');
+  const inner = document.getElementById('phaseDetailInner');
+
+  if(selectedPhase===i){
+    selectedPhase=null;
+    detail.classList.remove('open');
+    rows.forEach(r=>r.classList.remove('selected'));
+    return;
+  }
+  selectedPhase=i;
+  rows.forEach(r=>r.classList.toggle('selected', parseInt(r.dataset.i)===i));
+  const p = PHASES[i];
+  const items = p.tasks.map(([m,t])=>`<li class="x"><span class="m">✔</span><span>${t}</span></li>`).join('');
+  inner.innerHTML = `<h4 style="margin:0 0 12px;font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);">${p.name} — ${p.pct}%</h4><ul class="tasklist">${items}</ul>`;
+  detail.classList.add('open');
+}
+
+function animateBars(){
+  document.querySelectorAll('.barwrap > span').forEach(s=>{
+    const pct = s.dataset.pct;
+    requestAnimationFrame(()=>{ s.style.width = pct+'%'; });
+  });
+}
+
+buildProgressView();
+
+document.addEventListener('keydown', e=>{
+  if(e.key==='Escape'){ panel.classList.remove('open'); }
+});
+</script>
+</body>
+</html>
